@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>Sistema de Gestão</title>
+
+<!-- MANIFEST EMBUTIDO -->
+<script>
+const manifest = {
+  name:"Sistema de Gestão",
+  short_name:"Gestão",
+  start_url:".",
+  display:"standalone",
+  background_color:"#020617",
+  theme_color:"#2563eb"
+}
+
+const manifestBlob = new Blob(
+  [JSON.stringify(manifest)],
+  {type:"application/json"}
+)
+
+const manifestURL = URL.createObjectURL(manifestBlob)
+const manifestLink = document.createElement("link")
+manifestLink.rel = "manifest"
+manifestLink.href = manifestURL
+document.head.appendChild(manifestLink)
+</script>
+
+<style>
+:root{
+  --bg:#f3f4f6;
+  --card:#ffffff;
+  --text:#111827;
+  --accent:#2563eb;
+  --danger:#dc2626;
+}
+[data-theme="dark"]{
+  --bg:#020617;
+  --card:#0f172a;
+  --text:#e5e7eb;
+  --accent:#6366f1;
+}
+*{
+  box-sizing:border-box;
+  font-family:Arial,sans-serif;
+  transition:.25s;
+}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--text);
+}
+header{
+  background:var(--accent);
+  color:white;
+  padding:16px;
+  font-size:20px;
+}
+.container{
+  max-width:1100px;
+  margin:auto;
+  padding:20px;
+}
+.card{
+  background:var(--card);
+  padding:20px;
+  border-radius:14px;
+  box-shadow:0 8px 20px rgba(0,0,0,.15);
+}
+.hidden{display:none}
+input,button{
+  width:100%;
+  padding:10px;
+  margin-top:8px;
+  border-radius:8px;
+  border:1px solid #aaa;
+}
+button{
+  background:var(--accent);
+  color:white;
+  border:none;
+  cursor:pointer;
+}
+button.sec{background:#6b7280}
+button.danger{background:var(--danger)}
+.tabs{
+  display:flex;
+  gap:10px;
+  margin:20px 0;
+}
+.tab{flex:1}
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:20px;
+}
+.func-item{
+  display:flex;
+  justify-content:space-between;
+  padding:8px 0;
+  border-bottom:1px solid #ccc;
+}
+.func-item button{
+  width:auto;
+  background:var(--danger);
+}
+.slider{
+  display:flex;
+  align-items:center;
+  gap:10px;
+}
+.switch{
+  position:relative;
+  width:50px;
+  height:26px;
+}
+.switch input{display:none}
+.ball{
+  position:absolute;
+  inset:0;
+  background:#ccc;
+  border-radius:20px;
+}
+.ball::before{
+  content:"";
+  position:absolute;
+  width:22px;
+  height:22px;
+  background:white;
+  border-radius:50%;
+  top:2px;
+  left:2px;
+  transition:.3s;
+}
+.switch input:checked + .ball{
+  background:var(--accent);
+}
+.switch input:checked + .ball::before{
+  transform:translateX(24px);
+}
+</style>
+</head>
+
+<body data-theme="light">
+
+<header id="topo">Sistema de Gestão</header>
+
+<div class="container">
+
+<div id="login" class="card">
+  <h2 id="tituloLogin">Login</h2>
+  <input id="user" placeholder="Usuário">
+  <input id="pass" type="password" placeholder="Senha">
+  <input id="empresa" placeholder="Empresa" class="hidden">
+  <button id="btnPrincipal" onclick="entrar()">Entrar</button>
+  <button class="sec" onclick="alternar()">Criar conta</button>
+  <p id="msg" style="color:red"></p>
+</div>
+
+<div id="app" class="hidden">
+
+<div class="slider">
+  🌞
+  <label class="switch">
+    <input type="checkbox" id="tema" onchange="trocarTema()">
+    <span class="ball"></span>
+  </label>
+  🌙
+</div>
+
+<div class="tabs">
+  <button class="tab" onclick="mostrar('func')">Funcionários</button>
+  <button class="tab" onclick="mostrar('fin')">Financeiro</button>
+  <button class="tab" onclick="mostrar('conta')">Conta</button>
+</div>
+
+<div id="func" class="card">
+  <input id="nomeFunc" placeholder="Nome">
+  <input id="salFunc" type="number" placeholder="Salário">
+  <button onclick="addFunc()">Adicionar</button>
+  <div id="listaFunc"></div>
+</div>
+
+<div id="fin" class="card hidden">
+  <input id="lucro" type="number" placeholder="Lucro">
+  <input id="material" type="number" placeholder="Gastos">
+  <button onclick="calcularFinanceiro()">Calcular</button>
+  <p>Dono <b id="resDono">R$ 0,00</b></p>
+  <p>Investimento <b id="resInv">R$ 0,00</b></p>
+</div>
+
+<div id="conta" class="card hidden">
+  <button class="danger" onclick="deletarConta()">Deletar conta</button>
+  <button class="sec" onclick="logout()">Logout</button>
+</div>
+
+</div>
+</div>
+
+<script>
+let modoCadastro = false
+
+function getUsers(){
+  return JSON.parse(localStorage.getItem("users")||"{}")
+}
+function saveUsers(u){
+  localStorage.setItem("users",JSON.stringify(u))
+}
+
+function alternar(){
+  modoCadastro=!modoCadastro
+  empresa.classList.toggle("hidden",!modoCadastro)
+  tituloLogin.innerText=modoCadastro?"Criar conta":"Login"
+  btnPrincipal.innerText=modoCadastro?"Cadastrar":"Entrar"
+  msg.innerText=""
+}
+
+function entrar(){
+  let u=user.value.trim()
+  let p=pass.value.trim()
+  let e=empresa.value.trim()
+  if(!u||!p||(modoCadastro&&!e)) return msg.innerText="Preencha tudo"
+  let users=getUsers()
+  if(modoCadastro){
+    if(users[u]) return msg.innerText="Conta já existe"
+    users[u]={senha:p,empresa:e,funcionarios:[]}
+    saveUsers(users)
+  }else{
+    if(!users[u]||users[u].senha!==p) return msg.innerText="Login inválido"
+  }
+  localStorage.setItem("logado",u)
+  iniciar()
+}
+
+function iniciar(){
+  let u=localStorage.getItem("logado")
+  let users=getUsers()
+  if(!u||!users[u]) return
+  topo.innerText="Empresa: "+users[u].empresa
+  login.classList.add("hidden")
+  app.classList.remove("hidden")
+  listar()
+}
+
+function mostrar(id){
+  ["func","fin","conta"].forEach(x=>document.getElementById(x).classList.add("hidden"))
+  document.getElementById(id).classList.remove("hidden")
+}
+
+function trocarTema(){
+  document.body.dataset.theme=tema.checked?"dark":"light"
+}
+
+function addFunc(){
+  let nome=nomeFunc.value.trim()
+  let sal=+salFunc.value
+  if(!nome||!sal) return
+  let u=getUsers()
+  let user=localStorage.getItem("logado")
+  u[user].funcionarios.push({nome,salario:sal})
+  saveUsers(u)
+  listar()
+}
+
+function listar(){
+  let u=getUsers()
+  let user=localStorage.getItem("logado")
+  listaFunc.innerHTML=""
+  u[user].funcionarios.forEach(f=>{
+    listaFunc.innerHTML+=`
+    <div class="func-item">
+      <span>${f.nome} R$ ${f.salario.toFixed(2)}</span>
+      <button onclick="removerFunc('${f.nome}')">X</button>
+    </div>`
+  })
+}
+
+function removerFunc(nome){
+  let u=getUsers()
+  let user=localStorage.getItem("logado")
+  u[user].funcionarios=u[user].funcionarios.filter(f=>f.nome!==nome)
+  saveUsers(u)
+  listar()
+}
+
+function calcularFinanceiro(){
+  let l=+lucro.value
+  let m=+material.value
+  let u=getUsers()
+  let user=localStorage.getItem("logado")
+  let s=u[user].funcionarios.reduce((a,f)=>a+f.salario,0)
+  let liq=Math.max(0,l-m-s)
+  resDono.innerText="R$ "+(liq*0.4).toFixed(2)
+  resInv.innerText="R$ "+(liq*0.6).toFixed(2)
+}
+
+function logout(){
+  localStorage.removeItem("logado")
+  location.reload()
+}
+
+function deletarConta(){
+  if(!confirm("Apagar conta?")) return
+  let u=getUsers()
+  let user=localStorage.getItem("logado")
+  delete u[user]
+  saveUsers(u)
+  logout()
+}
+
+window.onload=iniciar
+</script>
+
+<!-- SERVICE WORKER EMBUTIDO -->
+<script>
+if("serviceWorker"in navigator){
+  const swCode=`
+  self.addEventListener("install",e=>{
+    e.waitUntil(caches.open("gestao").then(c=>c.addAll(["./"])))
+  })
+  self.addEventListener("fetch",e=>{
+    e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request)))
+  })`
+  const blob=new Blob([swCode],{type:"text/javascript"})
+  const swURL=URL.createObjectURL(blob)
+  navigator.serviceWorker.register(swURL)
+}
+</script>
+
+</body>
+</html>
